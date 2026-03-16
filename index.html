@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Stream to TV</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body { background: #000; color: white; font-family: sans-serif; text-align: center; }
+        video { width: 90%; border: 2px solid #444; margin-top: 20px; }
+        .controls { padding: 20px; background: #222; }
+        #my-id { font-weight: bold; color: #00ff00; }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h2>Трансляция экрана</h2>
+        <p>Ваш ID: <span id="my-id">подключение...</span></p>
+        <button id="start-btn">Начать трансляцию</button>
+        <hr>
+        <input type="text" id="remote-id" placeholder="Введите ID транслятора">
+        <button id="connect-btn">Смотреть</button>
+    </div>
+
+    <video id="remote-video" autoplay playsinline controls></video>
+
+    <script>
+        const peer = new Peer(); // Используем бесплатный облачный сервер PeerJS
+        let localStream;
+
+        // Показываем ID пользователя
+        peer.on('open', (id) => {
+            document.getElementById('my-id').innerText = id;
+            console.log('My ID is: ' + id);
+        });
+
+        // ЛОГИКА ТРАНСЛЯТОРА (ПК)
+        document.getElementById('start-btn').onclick = async () => {
+            try {
+                localStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+                alert("Трансляция готова. Введите ваш ID на телевизоре.");
+            } catch (err) {
+                console.error("Ошибка захвата экрана:", err);
+            }
+        };
+
+        // ЛОГИКА ПРИЕМНИКА (Телевизор)
+        document.getElementById('connect-btn').onclick = () => {
+            const connId = document.getElementById('remote-id').value;
+            // Просто отправляем "звонок" транслятору
+            const call = peer.call(connId, localStream || new MediaStream()); 
+            
+            call.on('stream', (remoteStream) => {
+                document.getElementById('remote-video').srcObject = remoteStream;
+            });
+        };
+
+        // Ответ на звонок (на стороне транслятора)
+        peer.on('call', (call) => {
+            if (localStream) {
+                call.answer(localStream);
+                call.on('stream', (remoteStream) => {
+                    document.getElementById('remote-video').srcObject = remoteStream;
+                });
+            }
+        });
+    </script>
+</body>
+</html>
